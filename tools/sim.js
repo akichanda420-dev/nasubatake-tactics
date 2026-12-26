@@ -7,7 +7,7 @@ for (let g = 0; g < N; g++) {
   let guard = 0;
   while (!me.rank && guard++ < 80) {
     G.autoPick(me);
-    if (G.kind() === 'gift') { G.next(); continue; }
+    if (G.draft) { while (G.turn) G.draftAuto(); if (new Set(G.draft.list.map(o => o.by).filter(b => b != null)).size !== G.alive.length) throw Error('争奪戦で取れていない人がいる'); G.next(); continue; }
     G.ai(me);
     for (const p of G.alive) for (const u of G.board(p)) if (G.board(p).length > G.cap(p)) throw Error('人数超過');
     G.start(); const m = G.match(0), b = new Battle(m.A, m.B, m.seed); b.run(); fights++; T += b.t; if (b.t > 49) long++;

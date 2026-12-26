@@ -71,7 +71,7 @@ class Story extends Game {
   finish() {
     const m = this.matches[0], o = new Battle(m.A, m.B, m.seed).run(), p = this.me, s = this.story, win = o.win === 0, r = { win, dmg: 0, foe: m.B.name, drops: [] };
     const k = countTraits(m.A.units).lv.momo; if (k) p.gold += r.momo = [1, 3][k - 1] + (win ? 1 : 0);
-    if (win) { this.players[s.n + 1].hp = 0; s.n++; p.streak = Math.max(1, p.streak + 1); r.bonus = 8 + s.ch * 3; p.gold += r.bonus; for (let i = 0; i < (s.ch > 1 ? 2 : 1); i++) r.drops.push(this.randBase()); if (s.n === 2) r.drops.push('x'); p.items.push(...r.drops); }
+    if (win) { this.players[s.n + 1].hp = 0; s.n++; p.streak = Math.max(1, p.streak + 1); r.bonus = 8 + s.ch * 3; p.gold += r.bonus; for (let i = 0; i < (s.ch > 1 ? 2 : 1); i++) r.drops.push(this.randBase()); if (s.n === 2) r.drops.push('x'); if (s.n === 4) r.drops.push('r'); p.items.push(...r.drops); }
     else { r.dmg = Math.min(p.hp, LOSE); p.hp = p.hp > LOSE ? p.hp - LOSE : 0; p.streak = Math.min(-1, p.streak - 1); }
     this.win = s.n >= this.players.length - 1; this.over = this.win || p.hp <= 0; if (!this.over) this.next(r); return [r];
   }

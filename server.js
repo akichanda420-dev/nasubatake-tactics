@@ -25,15 +25,19 @@ function start() {
   room.G = new Game(null, q.map(p => p.name)); room.res = []; room.paused = false; begin();
 }
 function begin() { // ラウンドの準備
-  room.phase = G().kind() === 'gift' ? 'gift' : 'plan'; room.match = null;
+  room.phase = G().draft ? 'gift' : 'plan'; room.match = null;
   for (const p of room.players) p.ready = p.done = false;
   for (const p of seated()) { const g = gp(p); if (g.hp > 0 && !g.ai && !online(p)) { G().autoPick(g); G().ai(g); } } // 切断中の人は CPU が代打
+  if (room.phase === 'gift') return draftTurn();
   const offer = seated().some(p => gp(p).offer);
-  setTimer(room.phase === 'gift' ? 30000 : room.secs * 1000 + (offer ? 20000 : 0), close); push(); check();
+  setTimer(room.secs * 1000 + (offer ? 20000 : 0), close); push(); check();
+}
+function draftTurn() { // 道具の争奪戦。体力の少ない順に1人ずつ。時間切れは代わりに選ぶ
+  const g = G().turn, p = g && seated().find(p => p.seat === g.i);
+  if (g) setTimer(g.ai || !p ? 900 : online(p) ? 12000 : 4000, () => { G().draftAuto(); draftTurn(); }); else setTimer(3000, () => { G().next(); begin(); }); push();
 }
 function close() { // 準備の締め切り
   G().players.forEach(p => p.hp > 0 && G().autoPick(p));
-  if (room.phase === 'gift') { G().next(); return begin(); }
   room.phase = 'fight'; room.matchNo++; G().start(); room.started = Date.now(); room.players.forEach(p => p.done = false);
   const T = G().matches.filter(m => [m.a, m.ghost ? -1 : m.b].some(i => i >= 0 && !G().players[i].ai)).map(m => { const b = new Battle(m.A, m.B, m.seed); b.run(); return b.t; });
   setTimer(Math.max(0, ...T) * 1000 + 5000, finish); push();
@@ -45,14 +49,13 @@ function finish() {
 function check() { // 全員そろったら待たずに進む
   const q = active(); if (!q.length) return;
   if (room.phase === 'plan' && q.every(p => p.ready && !gp(p).offer)) close();
-  else if (room.phase === 'gift' && q.every(p => !gp(p).offer)) close();
   else if (room.phase === 'fight' && q.every(p => p.done)) finish();
 }
 function toLobby() { clearTimeout(room.timer); room.paused = false; room.phase = 'lobby'; room.G = null; room.players = room.players.filter(online); room.players.forEach(p => { p.seat = null; p.ready = false; }); push(); }
 function leave(p) {
-  const g = gp(p); if (g && g.hp > 0 && !g.ai) { g.ai = true; g.name += '(CPU)'; if (g.offer) G().autoPick(g); }
+  const g = gp(p), mine = room.phase === 'gift' && g && G().turn === g; if (g && g.hp > 0 && !g.ai) { g.ai = true; g.name += '(CPU)'; if (g.offer) G().autoPick(g); }
   for (const s of p.streams) s.end(); p.streams.clear(); room.players = room.players.filter(x => x !== p); p.seat = null;
-  if (room.phase !== 'lobby' && !seated().length) toLobby(); else { push(); room.phase !== 'lobby' && check(); }
+  if (room.phase !== 'lobby' && !seated().length) toLobby(); else { mine ? draftTurn() : push(); room.phase !== 'lobby' && check(); }
 }
 
 // ---- 画面へ送る情報。ほかの人の所持金・控え・道具・品ぞろえは渡さない ----
@@ -66,13 +69,13 @@ function view(p) {
     match = { no: room.matchNo, A: m.A, B: m.B, seed: m.seed, team: t, foe: t ? { name: m.A.name, i: m.a } : { name: m.B.name, i: m.b, creep: m.B.creep }, who: g.players[s].name, ago: Date.now() - room.started };
   }
   return { ...base, ready: p.ready, done: p.done, wait: active().map(x => [x.ready, x.done]), res: room.res[p.seat] || null, match,
-    G: { stage: g.stage, round: g.round, mi: p.seat, over: !!g.over, players: g.players.map(x => x.i === p.seat ? { ...x, plan: undefined } : { i: x.i, name: x.name, ai: x.ai, hp: x.hp, lv: x.lv, rank: x.rank, augs: x.augs, items: [], shop: [], streak: x.streak, gold: 0, xp: 0, units: x.units.filter(u => u.r != null), on: by[x.i] ? online(by[x.i]) : null, ready: by[x.i] ? by[x.i].ready : null }) } };
+    G: { stage: g.stage, round: g.round, mi: p.seat, over: !!g.over, draft: room.phase === 'gift' ? g.draft : null, players: g.players.map(x => x.i === p.seat ? { ...x, plan: undefined } : { i: x.i, name: x.name, ai: x.ai, hp: x.hp, lv: x.lv, rank: x.rank, augs: x.augs, items: [], shop: [], streak: x.streak, gold: 0, xp: 0, units: x.units.filter(u => u.r != null), on: by[x.i] ? online(by[x.i]) : null, ready: by[x.i] ? by[x.i].ready : null }) } };
 }
 let pend = null;
 function push() { room.v++; clearTimeout(pend); pend = setTimeout(() => { for (const p of room.players) if (online(p)) { const d = `data: ${JSON.stringify(view(p))}\n\n`; for (const s of p.streams) s.write(d); } }, 25); }
 
 // ===== 通信 =====
-const ACTS = new Set(['buy', 'roll', 'xp', 'lock', 'pick', 'sell', 'equip', 'place']);
+const ACTS = new Set(['buy', 'roll', 'xp', 'lock', 'pick', 'sell', 'equip', 'place', 'forge']);
 function handle(p, t, a) {
   if (t === 'leave') { leave(p); return { ok: true, bye: true }; }
   if (t === 'start') { if (host() !== p || room.phase !== 'lobby') return { ok: false, why: 'host' }; start(); return { ok: true }; }
@@ -82,14 +85,14 @@ function handle(p, t, a) {
   if (t === 'ready') { if (room.phase !== 'plan' || g.offer || g.hp <= 0) return { ok: false }; p.ready = !!a.on; push(); check(); return { ok: true }; }
   if (t === 'done') { if (room.phase === 'fight' && a.no === room.matchNo && g.hp > 0) { p.done = true; check(); } return { ok: true }; }
   if (!ACTS.has(t) || !['plan', 'gift', 'fight'].includes(room.phase)) return { ok: false, why: 'none' };
-  const r = G().act(g, t, a, room.phase === 'fight'); if (r.ok) { push(); if (t === 'pick') check(); } return r;
+  const r = G().act(g, t, a, room.phase === 'fight'); if (r.ok) { if (t === 'pick' && r.item) draftTurn(); else { push(); if (t === 'pick') check(); } } return r;
 }
 function urls() {
   const q = []; for (const [n, l] of Object.entries(os.networkInterfaces())) for (const a of l) if (a.family === 'IPv4' && !a.internal && !a.address.startsWith('169.254.')) q.push({ name: n, url: `http://${a.address}:${PORT}/?room=${CODE}` });
   const ham = x => /hamachi/i.test(x.name) || x.url.startsWith('http://25.'); q.forEach(x => { if (ham(x)) x.name = 'Hamachi'; }); return q.sort((a, b) => ham(b) - ham(a));
 }
 const TYPE = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.png': 'image/png' };
-const FILES = new Map([['/', 'index.html'], ...['index.html', 'style.css', 'data.js', 'engine.js', 'story.js', 'net.js', 'story_ui.js', 'tutorial.js', 'ui.js'].map(f => ['/' + f, f]), ...fs.readdirSync(path.join(__dirname, 'img')).filter(f => f.endsWith('.png')).map(f => ['/img/' + f, 'img/' + f])]);
+const FILES = new Map([['/', 'index.html'], ...['index.html', 'style.css', 'data.js', 'engine.js', 'story.js', 'net.js', 'story_ui.js', 'tutorial.js', 'sandbox.js', 'ui.js'].map(f => ['/' + f, f]), ...fs.readdirSync(path.join(__dirname, 'img')).filter(f => f.endsWith('.png')).map(f => ['/img/' + f, 'img/' + f])]);
 const same = (a, b) => { const x = crypto.createHash('sha256').update(String(a)).digest(), y = crypto.createHash('sha256').update(b).digest(); return crypto.timingSafeEqual(x, y); };
 const GATE = '<!DOCTYPE html><html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>ナス畑タクティクス</title><body style="font:16px sans-serif;background:#2b1d3b;color:#fff;padding:3em"><h1>招待リンクから開いてください</h1><p>部屋を立てた人に、合言葉つきのリンクをもらってください。</p>';
 const json = (res, c, o) => { res.writeHead(c, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' }); res.end(JSON.stringify(o)); };

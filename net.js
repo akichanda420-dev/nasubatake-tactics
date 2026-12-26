@@ -33,7 +33,8 @@ const NET = {
       else if (st.phase === 'end') { B = null; phase = 'end'; this.final(); }
       else { B = null; flip = false; myT = 0; phase = 'plan'; see = sel = hover = null; fxs = []; nums = []; info(null); if (!$('#modal').hidden && $('#modal .pick')) modal(); const r = st.res; if (r && !first) result(r); if (G.me.rank && !wasRank) this.dead(); }
     }
-    if (G.me.offer && st.phase !== 'end') { const o = JSON.stringify(G.me.offer); if (this.offer !== o || $('#modal').hidden) { this.offer = o; offerBox(G.me.offer); } } else if (this.offer) { this.offer = null; if ($('#modal .pick')) modal(); }
+    if (G.draft && G.me.hp > 0) { const o = JSON.stringify([G.draft, G.players.map(p => p.name)]); if (this.offer !== o || $('#modal').hidden) { this.offer = o; draftBox(); } }
+    else if (G.me.offer && st.phase !== 'end') { const o = JSON.stringify(G.me.offer); if (this.offer !== o || $('#modal').hidden) { this.offer = o; offerBox(G.me.offer); } } else if (this.offer) { this.offer = null; if ($('#modal .pick')) modal(); }
     draw();
   },
   fight(m) {
@@ -52,8 +53,8 @@ const NET = {
   },
   status() { // 上の帯に出す文
     const s = this.st, left = Math.max(0, Math.ceil((this.end - Date.now()) / 1000)); if (this.lost) return '再接続しています…'; if (!s || !s.G) return '';
-    if (s.phase === 'plan') return `準備 残り${left}秒(${s.wait.filter(w => w[0]).length}/${s.wait.length}人 完了)`; if (s.phase === 'gift') return `屋台 残り${left}秒`;
+    if (s.phase === 'plan') return `準備 残り${left}秒(${s.wait.filter(w => w[0]).length}/${s.wait.length}人 完了)`; if (s.phase === 'gift') return `道具の争奪戦 残り${left}秒`;
     if (s.phase === 'fight') return B && B.over && this.sent ? 'ほかの対戦を待っています' : (G.me.hp > 0 ? '対戦相手: ' : '観戦中: ') + (foe ? foe.name : ''); return '';
   },
 };
-setInterval(() => { if (NET.on && G && !see) $('#phase').textContent = NET.status(); }, 250);
+setInterval(() => { if (NET.on && G && !see) { $('#phase').textContent = NET.status(); const e = $('#dleft'); if (e) e.textContent = `残り${Math.max(0, Math.ceil((NET.end - Date.now()) / 1000))}秒`; } }, 250);

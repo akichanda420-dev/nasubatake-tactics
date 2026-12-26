@@ -111,7 +111,8 @@ const MADE = {
 };
 const ORDER = 'ktefbm';
 const combine = (a, b) => ORDER.indexOf(a) <= ORDER.indexOf(b) ? a + b : b + a;
-const USE = { x: { name: 'くぎ抜き', d: 'キャラに使うと、付けている道具を全部外して手元に戻す。1回使うとなくなる。', s: {} } }; // 使い切りの道具
+const USE = { x: { name: 'くぎ抜き', d: 'キャラに使うと、付けている道具を全部外して手元に戻す。1回使うとなくなる。', s: {} },
+  r: { name: 'リフォージャー', d: 'キャラに使うと、付けている道具を全部外し、別の道具に作り直して手元に戻す。左下の道具に重ねると、その1つだけを作り直す。素材は別の素材に、完成品は別の完成品になる。1回使うとなくなる。', s: {} } }; // 使い切りの道具
 const itemInfo = i => USE[i] || (i.length === 1 ? BASE[i] : { name: MADE[i][0], d: MADE[i][1], s: MADE[i][2] });
 
 // じゅけテールナーがくれるオーグメント。tier: 1=いつでも 2=中盤以降
@@ -140,4 +141,28 @@ const REC = {
   role: { tank: 'ff fb tb kf tf', brute: 'kf ff fb bm ef', shot: 'ee ke eb te ef', mage: 'te ee eb ef mm', help: 'mm tm tt ee km' },
   unit: { kozaru: 'ff kf bb', tsunamayo: 'ff kf fb', jakenne: 'te ef ee', rokupc: 'mm ee eb', saboten: 'ff bb kf', unago: 'ff kf bb', kagirepu: 'ee tt tm', nakamoto: 'ee ke tt', baachau: 'ff kf fb', urupc: 'ef ke ee', pakaan: 'te eb ef', amaryllis: 'te ef tb', jun3: 'ee eb km', sutomo: 'te ee tt', ikoan: 'ee te eb', tamori: 'kf fb eb', darashinai: 'mm tt ee', akujiking: 'tb ff tm', unchiking: 'bm kf ff', aripoke: 'ee mm km', madara: 'ee kk kf', hanabishi: 'kf bm ff', saruniki: 'ff kf ef', tsuwa: 'ff kf tf', aminsuke: 'tt tb em', dorapa: 'kk ee km', chinzaburo: 'kf ff kt' },
 };
-if (typeof module !== 'undefined') module.exports = { ARCH, COST_HP, COST_AD, UNITS, UNIT, TRAITS, BASE, MADE, USE, ORDER, combine, itemInfo, AUGS, ODDS, POOL, XPREQ, CREEPS, REC };
+// 図鑑の道具ページ用: [効果のくわしい数字, 使い方のコツ]。数字は engine.js に合わせる
+const NOTE = {
+  kk: ['', '攻撃力で決まる物理スキルにも効く。通常攻撃で戦う人にまっすぐ強い。'],
+  kt: ['与えたダメージの20%だけ体力を回復する。通常攻撃でもスキルでもよい。', '攻撃とスキルの両方で戦う人を長生きさせたいときに。'],
+  ke: ['通常攻撃のたびに25の魔法ダメージを足す。このダメージはスキル威力で増える。', '手数の多い射撃役と相性がいい。'],
+  kf: ['体力が40%を切ると一度だけ、最大体力の30%のシールドを5秒間はる。', '前に出て殴る人の定番。体力が多い人ほどシールドも大きい。'],
+  kb: ['最大体力が1500を超える敵へのダメージが25%増える。', '相手の前衛が★2や★3になってきた終盤向き。'],
+  km: ['通常攻撃で得るマナが10から15になる。', '通常攻撃をしながらスキルも回したい人に。'],
+  tt: ['通常攻撃で得るマナが10から12になる。', 'スキル威力がいちばん上がる。回復やシールドのスキルにもよい。'],
+  te: ['通常攻撃を当てるたびに攻撃速度+5%。戦いが終わるまで積み重なる。', '長く戦うほど強い。後ろで守られている人に持たせたい。'],
+  tf: ['傷つけた敵の防御と魔防を、4秒間30%下げる。', '味方全員のダメージが伸びる。先に敵へ当てられる人に1つあると便利。'],
+  tb: ['スキルを当てた敵に4秒間やけど。毎秒、最大体力の1.5%を削り、受ける回復を33%減らす。', '広い範囲に当たるスキルの持ち主に。回復の多い相手にも効く。'],
+  tm: ['戦闘中、5秒ごとにスキル威力+25%。上限はない。', '開始マナで1回目のスキルも早くなる。長期戦向き。'],
+  ee: ['射程+1が付くのは、もともと射程が2以上の人だけ。', '攻撃速度がいちばん上がる。近接の人が持つと射程の分が無駄になる。'],
+  ef: ['通常攻撃3回に1回、近くの敵4体までに45の魔法ダメージ。', '敵が固まっているほど得。攻撃速度を上げる道具と合わせると回数が増える。'],
+  eb: ['スキルを使うと4秒間、攻撃速度+45%。', 'スキルを何度も使える人なら、ほとんどずっと速いまま殴れる。'],
+  em: ['スキルに必要なマナが20%減る。2つ持たせると40%減で、それ以上は減らない。', '必要マナの多い、重いスキルの持ち主ほど得をする。'],
+  ff: ['隣から通常攻撃してきた敵に、1回40の魔法ダメージを返す。', '前衛の定番。遠くからの攻撃には返せない。'],
+  fb: ['受けるダメージが10%減る。', '体力と守りが両方上がるので、相手を選ばず硬くなれる。'],
+  fm: ['戦闘が始まったとき、自分と隣の味方に250のシールドを10秒間はる。', '味方を隣に固めて置くほど得。'],
+  bb: ['', '守りの高い人やシナジーで硬くなる人に足すと、いっそう倒れにくい。'],
+  bm: ['2秒ごとに最大体力の4%を回復する。', '体力の多い前衛ほど回復量が増える。やけどを受けると回復が減るので注意。'],
+  mm: ['スキルを使ったあと、マナが25戻る。', '必要マナの少ない人ほど、次のスキルが早くなる。支援役の定番。'],
+};
+if (typeof module !== 'undefined') module.exports = { ARCH, COST_HP, COST_AD, UNITS, UNIT, TRAITS, BASE, MADE, USE, ORDER, combine, itemInfo, AUGS, ODDS, POOL, XPREQ, CREEPS, REC, NOTE };

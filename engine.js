@@ -191,6 +191,7 @@ class Game {
   get alive() { return this.players.filter(p => p.hp > 0); }
   kind(s = this.stage, r = this.round) { return s === 1 || r === 7 ? 'pve' : r === 4 ? 'gift' : 'pvp'; }
   isAug() { return (this.stage === 2 && this.round === 1) || ((this.stage === 3 || this.stage === 4) && this.round === 2); }
+  reforge(k) { const q = (k.length > 1 ? Object.keys(MADE) : [...ORDER]).filter(x => x !== k); return q[Math.random() * q.length | 0]; } // 同じ格の別の道具
   randBase() { return ORDER[Math.random() * 6 | 0]; }
   cap(p) { return p.lv + (p.augs.includes('team') ? 1 : 0); }
   board(p) { return p.units.filter(u => u.r != null); }
@@ -228,7 +229,7 @@ class Game {
     if (o) Object.assign(o, from); Object.assign(u, { c: to.c, r: to.r, b: to.b }); return true;
   }
   equip(p, idx, u) {
-    const it = p.items[idx]; if (USE[it]) { if (!u.items.length) return false; p.items.splice(idx, 1); p.items.push(...u.items); u.items = []; return true; }
+    const it = p.items[idx]; if (USE[it]) { if (!u.items.length) return false; p.items.splice(idx, 1); p.items.push(...(it === 'r' ? u.items.map(x => this.reforge(x)) : u.items)); u.items = []; return true; }
     const j = it.length === 1 ? u.items.findIndex(x => x.length === 1) : -1;
     if (j >= 0) u.items[j] = combine(u.items[j], it); else if (u.items.length < 3) u.items.push(it); else return false;
     p.items.splice(idx, 1); return true;
@@ -289,7 +290,7 @@ class Game {
         const k = countTraits(S.units).lv.momo; if (k) p.gold += r.momo = [1, 3][k - 1] + (w ? 1 : 0); if (w) p.gold++;
       }
     }
-    if (pve) for (const p of this.alive) { for (let i = 0; i < (this.stage === 1 ? 1 : 2) + (this.stage > 3 ? 1 : 0); i++) { const it = this.randBase(); p.items.push(it); out[p.i]?.drops.push(it); } if (!p.ai && (this.stage > 1 || this.round === 3)) { p.items.push('x'); out[p.i]?.drops.push('x'); } p.gold += this.stage === 1 ? 1 : 3; }
+    if (pve) for (const p of this.alive) { for (let i = 0; i < (this.stage === 1 ? 1 : 2) + (this.stage > 3 ? 1 : 0); i++) { const it = this.randBase(); p.items.push(it); out[p.i]?.drops.push(it); } if (!p.ai && (this.stage > 1 || this.round === 3)) { for (const it of this.stage > 1 ? ['x', 'r'] : ['x']) { p.items.push(it); out[p.i]?.drops.push(it); } } p.gold += this.stage === 1 ? 1 : 3; }
     this.players.filter(p => p.hp <= 0 && !p.rank).sort((a, b) => b.hp - a.hp).reverse().forEach((p, i) => { p.rank = before - i; p.hp = 0; p.offer = null; this.unshop(p); for (const u of p.units) this.pool[u.id] += 3 ** (u.star - 1); if (p.ai) p.units = []; });
     const live = this.alive; if (live.length === 1) live[0].rank = 1;
     this.over = live.length < 2 || !live.some(p => !p.ai); if (!this.over) this.next(out); return out;
@@ -302,10 +303,26 @@ class Game {
     for (const p of this.alive) if (p.ai) { this.autoPick(p); this.ai(p); }
   }
   offers() { // じゅけテールナーの選択肢を用意する
+    this.draft = this.kind() === 'gift' ? this.newDraft() : null;
     for (const p of this.alive) {
       p.offer = null; if (this.isAug()) p.offer = { k: 'aug', list: this.augChoices(p).map(a => a.id) };
-      else if (this.kind() === 'gift') { const q = new Set(); while (q.size < 4) q.add(Math.random() < .25 + this.stage * .08 ? combine(this.randBase(), this.randBase()) : this.randBase()); p.offer = { k: 'gift', list: [...q] }; }
     }
+  }
+  // ---- 道具の争奪戦 ---- 全員で1つの品ぞろえを、体力の少ない順に1つずつ取る。道具を持ったキャラごともらえる
+  newDraft() {
+    const q = this.alive.map(p => [p.hp + Math.random() * .5, p.i]).sort((a, b) => a[0] - b[0]).map(x => x[1]), n = q.length + 1, made = Math.ceil(n / 2) + (this.stage > 3 ? 1 : 0);
+    const mix = a => a.map(x => [Math.random(), x]).sort((a, b) => a[0] - b[0]).map(x => x[1]), cost = Math.min(5, this.stage), base = mix([...ORDER]);
+    const it = [...mix(Object.keys(MADE)).slice(0, Math.min(n, made)), ...Array.from({ length: Math.max(0, n - made) }, (_, i) => base[i % 6])], un = mix(UNITS.filter(u => (u.cost === cost || u.cost === cost - 1) && this.pool[u.id] > 0));
+    return { q, n: 0, list: mix(it.map((k, i) => ({ k, u: un[i] ? un[i].id : null, by: null }))) };
+  }
+  get turn() { const d = this.draft; return d && d.n < d.q.length ? this.players[d.q[d.n]] : null; }
+  take(p, i) { // 控えに置けないキャラはコインに替わる
+    const d = this.draft, o = d.list[i], res = { item: o.k }; o.by = p.i; d.n++; p.items.push(o.k); if (!o.u) return res;
+    if (this.pool[o.u] > 0 && this.canTake(p, o.u)) { this.pool[o.u]--; this.give(p, o.u); res.unit = o.u; } else p.gold += res.coin = UNIT[o.u].cost; return res;
+  }
+  draftAuto() { // いまの順番の人の代わりに選ぶ(CPU・切断中・時間切れ)
+    const p = this.turn; if (!p) return; const v = o => { const d = UNIT[o.u]; return (o.k.length > 1 ? 5 : 0) + (d ? d.cost * .6 + (p.ai && d.traits.some(t => p.plan.includes(t)) ? 1.5 : 0) + p.units.filter(u => u.id === o.u && u.star === 1).length * 1.5 : 0) + Math.random(); };
+    let b = -1, bv = -1; this.draft.list.forEach((o, i) => { if (o.by == null && v(o) > bv) { bv = v(o); b = i; } }); this.take(p, b); this.merged = null;
   }
   autoPick(p) { if (p.offer) this.act(p, 'pick', { i: 0 }); }
   // プレイヤーの操作はすべてここを通す。1人用の画面と対戦サーバーの両方が使うので、中身は必ず検査する
@@ -316,11 +333,13 @@ class Game {
     else if (t === 'roll') { if (!this.reroll(p)) return no('gold'); p.lock = false; }
     else if (t === 'xp') { const l = p.lv; if (!this.buyXp(p)) return no('gold'); res.lv = p.lv > l; }
     else if (t === 'lock') p.lock = !p.lock;
+    else if (t === 'pick' && this.draft && !p.offer) { if (this.turn !== p) return no('turn'); if (!int(a.i, this.draft.list.length) || this.draft.list[a.i].by != null) return no('taken'); Object.assign(res, this.take(p, a.i)); }
     else if (t === 'pick') { const o = p.offer, id = o && int(a.i, o.list.length) && o.list[a.i]; if (!id) return no('none'); p.offer = null; o.k === 'aug' ? this.takeAug(p, id) : p.items.push(id); }
+    else if (t === 'forge') { const j = a.j; if (!int(a.i, p.items.length) || !int(j, p.items.length) || p.items[a.i] !== 'r' || USE[p.items[j]]) return no('none'); res.got = [p.items[j] = this.reforge(p.items[j])]; p.items.splice(a.i, 1); }
     else if (!u) return no('none');
     else if (fight && u.r != null) return no('fight');
     else if (t === 'sell') { res.gold = this.worth(u); this.sell(p, u); }
-    else if (t === 'equip') { if (!int(a.i, p.items.length)) return no('none'); const off = USE[p.items[a.i]] && u.items.length; if (!this.equip(p, a.i, u)) return no(off === 0 ? 'bare' : 'items'); if (off) res.off = off; }
+    else if (t === 'equip') { if (!int(a.i, p.items.length)) return no('none'); const tool = p.items[a.i], off = USE[tool] && u.items.length; if (!this.equip(p, a.i, u)) return no(off === 0 ? 'bare' : 'items'); if (off) { res.off = off; if (tool === 'r') res.got = p.items.slice(-off); } }
     else if (t === 'place') { const b = int(a.b, 9); if (!b && (fight || !int(a.c, 7) || !int(a.r, 4))) return no('none'); if (!this.place(p, u, b ? { b: a.b } : { c: a.c, r: a.r })) return no('cap'); }
     else return no('none');
     if (this.merged) { res.merged = this.merged.uid; this.merged = null; } return res;
