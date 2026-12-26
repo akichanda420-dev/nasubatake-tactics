@@ -59,13 +59,19 @@ const sx = x => BX + (flip ? 6.5 - x : x) * HX, sy = y => { if (flip) y = 7 - y;
 const cell = (c, r) => [BX + pos(c, r).x * HX, BY + r * HY + (r > 3 ? 8 : 0)];
 
 // ---- 画面(DOM) ----
+// シナジーの一覧。room(px)に全部入るよう、多いときは行を低くして1行にする
+function traitRows(n, lv, room, f = '') {
+  const q = Object.keys(n).sort((a, b) => lv[b] / TRAITS[b].bp.length - lv[a] / TRAITS[a].bp.length || (lv[b] > 0) - (lv[a] > 0) || n[b] - n[a]); if (!q.length) return '';
+  const fit = g => Math.floor((room + g) / q.length) - g, slim = fit(4) < 30, h = slim ? Math.min(28, fit(3)) : Math.min(35, fit(4));
+  return `<div class="trs ${slim ? 'slim' : ''}" style="--h:${h}px">${q.map(t => `<div class="tr ${lv[t] ? 'on' : ''}" data-t="${t}" data-f="${f}" style="--c:${TRAITS[t].col}"><span class="n">${n[t]}</span><span><b>${TRAITS[t].name}</b><small>${TRAITS[t].bp.map((b, i) => i + 1 === lv[t] ? `<i>${b}</i>` : b).join(slim ? '/' : ' / ')}</small></span></div>`).join('')}</div>`;
+}
 function draw() {
   if (!G) return; $('#stage').classList.toggle('sand', !!G.sand); if (G.sand) return SB.draw(); $('#items').inert = false; const me = G.me, plan = phase === 'plan';
   const st = G.story; $('#rnd').textContent = st ? st.tut ? '練習' : `${st.ch + 1}章${st.hard ? '★' : ''}` : `${G.stage}-${G.round}`;
   $('#dots').innerHTML = st ? G.players.slice(1).map((p, i, q) => `<li class="${i === st.n ? 'now' : i < st.n ? 'past' : ''}" title="${p.name}">${i === q.length - 1 ? '主' : i + 1}</li>`).join('') : Array.from({ length: G.stage === 1 ? 3 : 7 }, (_, i) => `<li class="${i + 1 === G.round ? 'now' : i + 1 < G.round ? 'past' : ''} ${G.isAug(G.stage, i + 1) ? 'aug' : ''}" title="${{ pve: '野良ナスたち', gift: '道具の争奪戦', pvp: '対人戦' }[G.kind(G.stage, i + 1)]}${G.isAug(G.stage, i + 1) ? '(始まる前に、じゅけテールナーの贈り物)' : ''}">${{ pve: '敵', gift: '取', pvp: '戦' }[G.kind(G.stage, i + 1)]}</li>`).join('');
   $('#phase').textContent = see ? `${see.name}の盤面を偵察中` : NET.on ? NET.status() : st && plan ? `次の相手: ${(G.players[st.n + 1] || {}).name || ''}(負けられるのは、あと${Math.ceil(me.hp / LOSE) - 1}回)` : plan ? (G.kind() === 'pve' ? '準備中(次は野良ナスたち)' : '準備中(時間制限なし)') : B ? `対戦相手: ${foe.name}` : '';
   const who = see || me, bo = G.board(who), { n, lv } = countTraits(bo);
-  $('#traits').innerHTML = Object.keys(n).sort((a, b) => lv[b] / TRAITS[b].bp.length - lv[a] / TRAITS[a].bp.length || (lv[b] > 0) - (lv[a] > 0) || n[b] - n[a]).slice(0, 12).map(t => `<div class="tr ${lv[t] ? 'on' : ''}" data-t="${t}" style="--c:${TRAITS[t].col}"><span class="n">${n[t]}</span><span><b>${TRAITS[t].name}</b><small>${TRAITS[t].bp.map((b, i) => i + 1 === lv[t] ? `<i>${b}</i>` : b).join(' / ')}</small></span></div>`).join('') || '<div class="tr">キャラを盤面に置くとロールがつながる</div>';
+  $('#traits').innerHTML = traitRows(n, lv, 459) || '<div class="tr">キャラを盤面に置くとロールがつながる</div>';
   $('#items').innerHTML = me.items.slice(0, 18).map((i, k) => `<button class="it" data-i="${k}" aria-label="${itemInfo(i).name}"><img src="${ICON[i].u}" alt=""></button>`).join('');
   $('#players').innerHTML = [...G.players].sort((a, b) => st ? a.i - b.i : b.hp - a.hp || (a.rank || 0) - (b.rank || 0)).map(p => `<button class="pl ${p.i === G.mi ? 'me' : ''} ${NET.on && !p.ai ? 'hum' : ''} ${p.hp <= 0 ? 'dead' : ''} ${see === p ? 'see' : ''} ${B && foe && foe.i === p.i && G.me.hp > 0 ? 'foe' : ''}" data-p="${p.i}"><small>L${p.lv}</small><b>${esc(p.name)}${NET.on && !p.ai && p.hp > 0 ? (p.i === G.mi ? NET.st.ready : p.ready) && phase === 'plan' ? ' ✓' : p.on === false ? ' (切断)' : '' : ''}</b><em>${st && p.i ? (p.hp > 0 ? '' : '済') : Math.max(0, p.hp)}</em><span></span><span class="bar"><i style="width:${Math.max(0, p.hp)}%${p.hp < 30 ? ';background:var(--red)' : ''}"></i></span></button>`).join('');
   const req = XPREQ[me.lv]; $('#lv').textContent = `Lv ${me.lv}`; $('#xpb').style.width = me.lv >= 9 ? '100%' : me.xp / req * 100 + '%'; $('#xpt').textContent = me.lv >= 9 ? '最大' : `${me.xp}/${req}`;
