@@ -3,6 +3,7 @@
 if (typeof module !== 'undefined') Object.assign(globalThis, require('./data.js'));
 const COLS = 7, ROWS = 8, DT = 1 / 30;
 const rng = s => () => { s = s + 0x6D2B79F5 | 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+const HIT = [0, 1, 3, 5, 8, 11, 15, 20], streakGold = n => n >= 6 ? 3 : n >= 4 ? 2 : n >= 2 ? 1 : 0; // 負けたときのダメージの基本値(ステージごと)と、連勝・連敗のコイン。ルール一覧もここから作る
 const cube = (c, r) => { const q = c - (r - (r & 1)) / 2; return [q, r, -q - r]; };
 const hexd = (a, b) => { const [q, r, s] = cube(a.c, a.r), [e, f, g] = cube(b.c, b.r); return Math.max(Math.abs(q - e), Math.abs(r - f), Math.abs(s - g)); };
 const NB = [[[1, 0], [-1, 0], [0, -1], [-1, -1], [0, 1], [-1, 1]], [[1, 0], [-1, 0], [1, -1], [0, -1], [1, 1], [0, 1]]];
@@ -42,7 +43,7 @@ class Battle {
       const me = this.u.filter(u => u.team === team), foe = this.u.filter(u => u.team !== team), aug = i => s.augs.includes(i);
       for (const u of me) {
         const T = t => u.d.traits.includes(t);
-        u.max += aug('hp') ? 180 : 0;
+        u.max += aug('hp') ? 180 : 0; if (aug('mana')) u.mana += 20;
         u.res += V(s, 'chain', [35, 85]) * (T('chain') ? 1 : 0) + (s.lv.chain && !T('chain') ? 10 : 0) + (aug('res') ? 22 : 0);
         const ap = V(s, 'shadow', [.2, .5, 1.1]); u.ap += T('shadow') ? ap : ap / 3; if (T('shadow')) u.adb += ap / 2;
         if (T('oji')) { u.crit += V(s, 'oji', [.2, .4, .7]); u.critd += V(s, 'oji', [.15, .4, 1]); u.critAb = s.lv.oji > 0; }
@@ -190,7 +191,7 @@ class Game {
   get me() { return this.players[this.mi]; }
   get alive() { return this.players.filter(p => p.hp > 0); }
   kind(s = this.stage, r = this.round) { return s === 1 || r === 7 ? 'pve' : r === 4 ? 'gift' : 'pvp'; }
-  isAug() { return (this.stage === 2 && this.round === 1) || ((this.stage === 3 || this.stage === 4) && this.round === 2); }
+  isAug(s = this.stage, r = this.round) { return (s === 2 && r === 1) || ((s === 3 || s === 4) && r === 2); } // 本家のオーグメントと同じ 2-1・3-2・4-2
   reforge(k) { const q = (k.length > 1 ? Object.keys(MADE) : [...ORDER]).filter(x => x !== k); return q[Math.random() * q.length | 0]; } // 同じ格の別の道具
   randBase() { return ORDER[Math.random() * 6 | 0]; }
   cap(p) { return p.lv + (p.augs.includes('team') ? 1 : 0); }
@@ -278,7 +279,7 @@ class Game {
       : this.pair().map(([a, b, ghost]) => ({ a: a.i, b: b.i, ghost: !!ghost, A: this.side(a), B: this.side(b), seed: seed() }));
   }
   match(i) { return this.matches.find(m => m.a === i || (m.b === i && !m.ghost)); }
-  hit(over, loser) { return [0, 1, 3, 5, 8, 11, 15, 20][Math.min(7, this.stage)] + over.left[1 - loser].filter(u => !u.creep).length; }
+  hit(over, loser) { return HIT[Math.min(7, this.stage)] + over.left[1 - loser].filter(u => !u.creep).length; }
   settle(p, won, dmg) { if (won) p.streak = p.streak > 0 ? p.streak + 1 : 1; else { p.streak = p.streak < 0 ? p.streak - 1 : -1; p.hp -= dmg; } p.won = won; }
   finish() { // 全試合を計算して精算し、次のラウンドへ。戻り値はプレイヤーごとの結果
     const pve = this.kind() === 'pve', before = this.alive.length, out = [];
@@ -295,10 +296,10 @@ class Game {
     const live = this.alive; if (live.length === 1) live[0].rank = 1;
     this.over = live.length < 2 || !live.some(p => !p.ai); if (!this.over) this.next(out); return out;
   }
-  income(p) { const base = this.stage === 1 ? 1 + this.round : 5, i = Math.min(p.augs.includes('bank') ? 8 : 5, Math.floor(p.gold / 10)), n = Math.abs(p.streak), s = n >= 6 ? 3 : n >= 4 ? 2 : n >= 2 ? 1 : 0; return { base, i, s, sum: base + i + s }; }
+  income(p) { const base = this.stage === 1 ? 1 + this.round : 5, i = Math.min(p.augs.includes('bank') ? 8 : 5, Math.floor(p.gold / 10)), s = streakGold(Math.abs(p.streak)); return { base, i, s, sum: base + i + s }; }
   next(out = []) {
     if (++this.round > (this.stage === 1 ? 3 : 7)) { this.round = 1; this.stage++; }
-    for (const p of this.alive) { const g = this.income(p); p.gold += g.sum; if (out[p.i]) out[p.i].income = g; this.addXp(p, 2); if (p.augs.includes('roll')) p.free = 1; if (!p.ai && !p.lock) this.roll(p); p.lock = false; }
+    for (const p of this.alive) { const g = this.income(p); p.gold += g.sum; if (out[p.i]) out[p.i].income = g; this.addXp(p, p.augs.includes('study') ? 4 : 2); if (p.augs.includes('roll')) p.free = 1; if (!p.ai && !p.lock) this.roll(p); p.lock = false; }
     this.offers();
     for (const p of this.alive) if (p.ai) { this.autoPick(p); this.ai(p); }
   }
@@ -344,7 +345,11 @@ class Game {
     else return no('none');
     if (this.merged) { res.merged = this.merged.uid; this.merged = null; } return res;
   }
-  augChoices(p) { return AUGS.filter(a => !p.augs.includes(a.id) && (a.tier || 1) <= (this.stage > 3 ? 2 : 1)).map(a => [Math.random() - (a.tier === 2 ? .25 : 0), a]).sort((a, b) => a[0] - b[0]).slice(0, 3).map(a => a[1]); }
+  augOk(p, a) { return !p.augs.includes(a.id) && (a.tier || 1) <= (this.stage > 3 ? 2 : 1) && !(p.ai && a.id === 'forge') && !(a.id === 'heal' && p.hp > 85); }
+  augChoices(p) { // 3つのうち2つは試合中ずっと効くもの、残り1つはその場でもらえるもの
+    const mix = q => q.map(a => [Math.random() - (a.tier === 2 ? .25 : 0), a]).sort((a, b) => a[0] - b[0]).map(a => a[1]), q = AUGS.filter(a => this.augOk(p, a));
+    return [...mix(q.filter(a => !a.f)).slice(0, 2), ...mix(q.filter(a => a.f)).slice(0, 1)].map(a => [Math.random(), a]).sort((a, b) => a[0] - b[0]).map(a => a[1]);
+  }
   takeAug(p, id) { p.augs.push(id); const a = AUGS.find(a => a.id === id); a.f && a.f(p, this); }
 }
-if (typeof module !== 'undefined') module.exports = { Battle, Game, countTraits, baseStats, hexd, pos, rng };
+if (typeof module !== 'undefined') module.exports = { HIT, streakGold, Battle, Game, countTraits, baseStats, hexd, pos, rng };

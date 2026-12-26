@@ -66,7 +66,7 @@ class Story extends Game {
     if (!this.story && !this.players?.[0]) return super.roll(p); this.unshop(p);
     for (let i = 0; i < 5; i++) { let x = Math.random() * 100, c = 0; const o = ODDS[p.lv]; while (c < 4 && (x -= o[c]) >= 0) c++; let q = []; for (; c >= 0 && !q.length; c--) q = UNITS.filter(u => u.cost === c + 1 && this.pool[u.id] > 0); let k = Math.random() * q.reduce((a, u) => a + this.pool[u.id], 0), id = null; for (const u of q) if ((k -= this.pool[u.id]) < 0) { id = u.id; break; } if (id) this.pool[id]--; p.shop.push(id); }
   }
-  augChoices(p) { const big = UNITS.some(u => u.cost === 4 && this.pool[u.id] > 0); const q = AUGS.filter(a => !p.augs.includes(a.id) && a.id !== 'heal' && (a.id !== 'star4' || big) && (a.tier || 1) <= (this.stage > 3 ? 2 : 1)); return q.map(a => [Math.random(), a]).sort((a, b) => a[0] - b[0]).slice(0, 3).map(a => a[1]); }
+  augOk(p, a) { return super.augOk(p, a) && !['heal', 'study'].includes(a.id) && (a.id !== 'star4' || UNITS.some(u => u.cost === 4 && this.pool[u.id] > 0)); }
   start() { this.autoFill(this.me); const e = this.players[this.story.n + 1]; return this.matches = [{ a: 0, b: e.i, A: this.side(this.me), B: { ...this.side(e), line: e.line }, seed: Math.random() * 1e9 | 0 }]; }
   finish() {
     const m = this.matches[0], o = new Battle(m.A, m.B, m.seed).run(), p = this.me, s = this.story, win = o.win === 0, r = { win, dmg: 0, foe: m.B.name, drops: [] };

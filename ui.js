@@ -62,7 +62,7 @@ const cell = (c, r) => [BX + pos(c, r).x * HX, BY + r * HY + (r > 3 ? 8 : 0)];
 function draw() {
   if (!G) return; $('#stage').classList.toggle('sand', !!G.sand); if (G.sand) return SB.draw(); $('#items').inert = false; const me = G.me, plan = phase === 'plan';
   const st = G.story; $('#rnd').textContent = st ? st.tut ? '練習' : `${st.ch + 1}章${st.hard ? '★' : ''}` : `${G.stage}-${G.round}`;
-  $('#dots').innerHTML = st ? G.players.slice(1).map((p, i, q) => `<li class="${i === st.n ? 'now' : i < st.n ? 'past' : ''}" title="${p.name}">${i === q.length - 1 ? '主' : i + 1}</li>`).join('') : Array.from({ length: G.stage === 1 ? 3 : 7 }, (_, i) => `<li class="${i + 1 === G.round ? 'now' : i + 1 < G.round ? 'past' : ''}" title="${{ pve: '野良ナスたち', gift: '道具の争奪戦', pvp: '対人戦' }[G.kind(G.stage, i + 1)]}">${{ pve: '敵', gift: '取', pvp: '戦' }[G.kind(G.stage, i + 1)]}</li>`).join('');
+  $('#dots').innerHTML = st ? G.players.slice(1).map((p, i, q) => `<li class="${i === st.n ? 'now' : i < st.n ? 'past' : ''}" title="${p.name}">${i === q.length - 1 ? '主' : i + 1}</li>`).join('') : Array.from({ length: G.stage === 1 ? 3 : 7 }, (_, i) => `<li class="${i + 1 === G.round ? 'now' : i + 1 < G.round ? 'past' : ''} ${G.isAug(G.stage, i + 1) ? 'aug' : ''}" title="${{ pve: '野良ナスたち', gift: '道具の争奪戦', pvp: '対人戦' }[G.kind(G.stage, i + 1)]}${G.isAug(G.stage, i + 1) ? '(始まる前に、じゅけテールナーの贈り物)' : ''}">${{ pve: '敵', gift: '取', pvp: '戦' }[G.kind(G.stage, i + 1)]}</li>`).join('');
   $('#phase').textContent = see ? `${see.name}の盤面を偵察中` : NET.on ? NET.status() : st && plan ? `次の相手: ${(G.players[st.n + 1] || {}).name || ''}(負けられるのは、あと${Math.ceil(me.hp / LOSE) - 1}回)` : plan ? (G.kind() === 'pve' ? '準備中(次は野良ナスたち)' : '準備中(時間制限なし)') : B ? `対戦相手: ${foe.name}` : '';
   const who = see || me, bo = G.board(who), { n, lv } = countTraits(bo);
   $('#traits').innerHTML = Object.keys(n).sort((a, b) => lv[b] / TRAITS[b].bp.length - lv[a] / TRAITS[a].bp.length || (lv[b] > 0) - (lv[a] > 0) || n[b] - n[a]).slice(0, 12).map(t => `<div class="tr ${lv[t] ? 'on' : ''}" data-t="${t}" style="--c:${TRAITS[t].col}"><span class="n">${n[t]}</span><span><b>${TRAITS[t].name}</b><small>${TRAITS[t].bp.map((b, i) => i + 1 === lv[t] ? `<i>${b}</i>` : b).join(' / ')}</small></span></div>`).join('') || '<div class="tr">キャラを盤面に置くとロールがつながる</div>';
@@ -105,7 +105,7 @@ $('#meter').onclick = e => { const b = e.target.closest('button'); if (!b) retur
 
 // ---- 進行 ----
 function save() { if (NET.on || (G.story && G.story.tut)) return; store.set(G.story ? SRUN : SAVE, JSON.stringify({ ...G, matches: null, merged: null })); }
-function offerBox(o) { modal(`<div class="box juke"><img src="img/juke.png" alt="じゅけテールナー"><div><h2>じゅけテールナーの${o.k === 'aug' ? '贈り物' : '屋台'}</h2><p>${o.k === 'aug' ? '1つ選ぶと、この試合のあいだずっと効く。' : '好きな道具を1つ持っていっていい。金の枠は完成品。'}</p><div class="pick">${o.list.map((id, i) => { if (o.k === 'aug') { const a = AUGS.find(a => a.id === id); return `<button data-pick="${i}"><span><b>${a.name}</b>${a.d}</span></button>`; } return `<button data-pick="${i}"><img src="${ICON[id].u}" alt=""><span><b>${itemInfo(id).name}</b>${itemInfo(id).d}</span></button>`; }).join('')}</div></div></div>`); }
+function offerBox(o) { modal(`<div class="box juke"><img src="img/juke.png" alt="じゅけテールナー"><div><h2>じゅけテールナーの${o.k === 'aug' ? '贈り物' : '屋台'}</h2><p>${o.k === 'aug' ? '1つ選べる。「ずっと」は試合の最後まで効き、「今すぐ」はその場で1回だけもらえる。' : '好きな道具を1つ持っていっていい。金の枠は完成品。'}</p><div class="pick">${o.list.map((id, i) => { if (o.k === 'aug') { const a = AUGS.find(a => a.id === id); return `<button data-pick="${i}"><i class="ag ${a.f ? 'now' : ''}">${a.f ? '今すぐ' : 'ずっと'}</i><span><b>${a.name}</b>${a.d}</span></button>`; } return `<button data-pick="${i}"><img src="${ICON[id].u}" alt=""><span><b>${itemInfo(id).name}</b>${itemInfo(id).d}</span></button>`; }).join('')}</div></div></div>`); }
 // 道具の争奪戦。体力の少ない人から1つずつ。CPU の番は少し待ってから進める
 let draftT = 0;
 function draftBox() {
@@ -140,14 +140,29 @@ function done() {
 }
 function finale(rank) { const q = G.board(G.me); modal(`<div class="box"><h1>${rank}位</h1><p>${rank === 1 ? 'ナス畑の頂点に立った。収穫祭の主役はあなた。' : rank <= 4 ? '上位入賞。畑の誇り。' : 'いい土になった。次はもっと育つ。'}(${G.stage}-${G.round}まで)</p><div class="row">${q.map(u => `<img src="${src(u.id, rank <= 4 ? 'up' : 'hurt')}" width="96" height="96" alt="${UNIT[u.id].name}">`).join('')}</div><div class="row"><button class="big" data-do="new">もう一度</button><button class="big sub" data-do="title">タイトルへ</button></div></div>`); }
 function title() { phase = 'title'; $('#stage').classList.remove('sand'); $('#tut').hidden = true; const s = store.get(SAVE); modal(`<div class="box title"><div class="crowd">${UNITS.slice(0, 24).map(u => `<img src="${src(u.id, u.cost % 2 ? 'idle' : 'up')}" alt="">`).join('')}</div><div><h1>ナス畑<br>タクティクス</h1><p style="margin-top:10px">住人を集めて並べ、ロールをつなげて8人の頂点を目指すオートバトル。</p>${NET.ok ? `<form id="join"><label>名前 <input id="nm" maxlength="10" value="${esc(store.get('nasu-name') || '')}" placeholder="10文字まで" autocomplete="off"></label><button class="big">オンライン対戦に参加</button></form>${NET.err ? `<p class="err">${esc(NET.err)}</p>` : ''}<h3>1人で遊ぶ</h3>` : NET.err ? `<p class="err">${esc(NET.err)}</p>` : ''}<div class="row">${s ? '<button class="big ' + (NET.ok ? 'sub' : '') + '" data-do="load">続きから</button>' : ''}<button class="big ${s || NET.ok ? 'sub' : ''}" data-do="new">はじめる</button><button class="big sub" data-do="story">ストーリー</button><button class="big sub" data-do="tut">チュートリアル</button><button class="big sub" data-do="sand">構築シミュレータ</button><button class="big sub" data-do="help">遊び方</button>${NET.ok ? '' : '<button class="big sub" data-do="online">友達と対戦</button>'}</div></div></div></div>`); }
-const help = () => modal(`<div class="box"><button class="close" data-do="close">閉じる</button><h2>遊び方</h2><div class="help">
-<section><h3>目的</h3><p>7人のライバルと1対1で戦い続け、最後まで体力を残す。負けると、残った敵の数だけ体力が減る。</p></section>
+const helpTabs = k => `<div class="secs tabs">${[['help', '遊び方'], ['rules', '数字のルール']].map(([d, n], i) => `<button data-do="${d}" class="${i === k ? 'on' : ''}">${n}</button>`).join('')}</div>`;
+// 数字は engine.js / data.js の値から作る(強さを変えても、ここは直さなくてよい)
+const rules = () => {
+  const P = Game.prototype, st = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10], T = (h, b, c = '') => `<table class="${c}"><tr>${h.map(x => `<th>${x}</th>`).join('')}</tr>${b.map(r => `<tr>${r.map((x, i) => i ? `<td>${x}</td>` : `<th>${x}</th>`).join('')}</tr>`).join('')}</table>`;
+  const flow = s => [1, 2, 3, 4, 5, 6, 7].map(r => ({ pve: '野良', gift: '争奪戦', pvp: '対人' }[P.kind(s, r)]) + (P.isAug(s, r) ? '<em>贈り物</em>' : ''));
+  modal(`<div class="box rules"><button class="close" data-do="close">閉じる</button><h2>遊び方</h2>${helpTabs(1)}<div class="rg">
+<section class="wide"><h3>試合の流れ</h3>${T(['', '1戦目', '2戦目', '3戦目', '4戦目', '5戦目', '6戦目', '7戦目'], [['ステージ1', '野良', '野良', '野良', '', '', '', ''], ['ステージ2', ...flow(2)], ['ステージ3', ...flow(3)], ['ステージ4', ...flow(4)], ['ステージ5から', ...flow(5)]], 'flow')}<p>「贈り物」は、その戦いの準備のときにじゅけテールナーが来て、3つから1つ選べる。</p></section>
+<section><h3>負けたときのダメージ</h3>${T(['ステージ', ...HIT.slice(2).map((_, i) => i + 2 + (i + 3 === HIT.length ? 'から' : ''))], [['基本', ...HIT.slice(2)]])}<p>対人戦で負けると<b>「基本」+ 残った敵の数</b>だけ体力が減る。引き分け(50秒で決着なし)は両方の負けになり、どちらも減る。30秒を過ぎると、全員の与えるダメージがどんどん上がる。</p><p>野良に負けたときは「残った敵の数 + ステージ」で、多くても10。</p></section>
+<section><h3>連勝・連敗ボーナス</h3>${T(['続いた回数', '1', '2〜3', '4〜5', '6から'], [['毎ラウンド', ...[1, 2, 4, 6].map(n => streakGold(n) ? `+${streakGold(n)}コイン` : 'なし')]])}<p>連勝でも連敗でも同じだけもらえる。勝ち負けが入れ替わると1から数え直し。数えるのは対人戦だけで、野良戦では途切れない。</p></section>
+<section><h3>毎ラウンドの収入</h3>${T(['内わけ', 'コイン'], [['基本', '5(ステージ1は3〜4)'], ['利子', '持っている10コインごとに+1、最大+5'], ['連勝・連敗', '最大+3'], ['対人戦に勝つ', '+1'], ['野良戦のあと', '+3(ステージ1は+1)']])}<p>利子は、戦いが終わって次のラウンドに入るときの持ち金で決まる。争奪戦のあとにも、同じように収入が入る。</p></section>
+<section><h3>経験値とレベル</h3>${T(['次のレベル', ...st.slice(1, 9)], [['必要な量', ...XPREQ.slice(1, 9)]])}<p>毎ラウンド2もらえる。4コインで4買える。出せる人数はレベルと同じ。</p></section>
+<section class="wide"><h3>品ぞろえに出る割合</h3>${T(['レベル', ...st.slice(0, 9)], [1, 2, 3, 4, 5].map((c, i) => [`<i style="--c:var(--c${c})"></i>${c}コスト`, ...st.slice(0, 9).map(l => ODDS[l][i] ? ODDS[l][i] + '%' : '-')]))}</section>
+<p>ストーリーは別のルールで、負けると体力が決まった量だけ減る(3回負けると章の始めから)。</p></div></div>`);
+};
+const help = () => modal(`<div class="box"><button class="close" data-do="close">閉じる</button><h2>遊び方</h2>${helpTabs(0)}<div class="help">
+<section><h3>目的</h3><p>7人のライバルと1対1で戦い続け、最後まで体力を残す。負けると、ステージごとの基本値と残った敵の数だけ体力が減る(くわしくは上の「数字のルール」)。</p></section>
 <section><h3>買う・置く</h3><p>下の札を押すと控えに入る。ドラッグで盤面へ。戦闘は自動。置ける人数はレベルと同じ。</p></section>
 <section><h3>前衛と後衛</h3><p>赤い「前」は前の列、青い「後」は後ろの列向き。前衛は 盾=タンク・拳=近接、後衛は 弓=射撃・魔=魔法・援=支援。</p></section>
 <section><h3>育てる</h3><p>同じキャラが3体そろうと★2、★2が3体で★3になる。</p></section>
 <section><h3>ロール</h3><p>左の一覧がシナジー。同じロールの別キャラを人数ぶん並べると発動する。</p></section>
-<section><h3>お金</h3><p>10コインためるごとに利子が1(最大5)。連勝でも連敗でもボーナスがつく。</p></section>
+<section><h3>お金</h3><p>10コインためるごとに利子が1(最大5)。2連勝か2連敗から、続くほどボーナスがつく。</p></section>
 <section><h3>道具</h3><p>左下の道具をキャラへドラッグ。素材が2つそろうと完成品になる。1人3つまで。何を持たせるか迷ったら、図鑑の「おすすめ道具」へ。水色の枠は使い切り。「くぎ抜き」は付けた道具を全部外す(1-3と各ステージの最後にもらえる)。「リフォージャー」は外したうえで別の道具に作り直す。左下の道具に重ねて1つだけ作り直すこともできる(ステージ2からの最後にもらえる)。</p></section>
+<section><h3>じゅけテールナーの贈り物</h3><p>2-1・3-2・4-2 の準備のときに来て、3つから1つ選べる。試合中ずっと効くものが中心で、道具やコインがその場でもらえるものも混ざる。</p></section>
 <section><h3>道具の争奪戦</h3><p>各ステージの4戦目は、じゅけテールナーの品ぞろえを全員で取り合う。体力の少ない人から順に選べるので、負けている人ほど良い品を取りやすい。</p></section>
 <section><h3>ストーリー</h3><p>全6章。決まった相手と5戦し、3回負けると章の始めから。右の一覧で相手を押すと、並びを先に見られる。クリアすると仲間・お守り・畑の模様替え・称号が増える。</p></section>
 <section><h3>構築シミュレータ</h3><p>自分と相手の盤面を、人数・★・道具の制限なしで組んで戦わせる。「勝率を調べる」で100回分の結果も見られる。</p></section>
@@ -246,7 +261,7 @@ $('#modal').onclick = e => {
   else if (d.secs) NET.act('secs', { s: +d.secs }); else if (d.do === 'start') NET.act('start'); else if (d.do === 'relobby') NET.act('lobby'); else if (d.do === 'leave') NET.leave(); else if (d.do === 'online') howto();
   else if (d.do === 'new') { M = null; G = new Game(); modal(); plan(); if (!store.get('nasu-seen')) { store.set('nasu-seen', 1); TUT.ask(); } }
   else if (d.do === 'load') { M = null; try { G = new Game(JSON.parse(store.get(SAVE))); modal(); plan(); } catch { store.del(SAVE); title(); } }
-  else if (d.do === 'tut') TUT.start(); else if (d.do === 'sand') SB.start(); else if (d.do === 'help') help(); else if (d.do === 'book') book(); else if (d.do === 'rec') recBook(); else if (d.do === 'items') itemBook(); else if (d.do === 'title') { G = B = M = null; meter(); flip = false; myT = 0; title(); } else if (d.do === 'close') { modal(); if (phase === 'title') title(); }
+  else if (d.do === 'tut') TUT.start(); else if (d.do === 'sand') SB.start(); else if (d.do === 'help') help(); else if (d.do === 'rules') rules(); else if (d.do === 'book') book(); else if (d.do === 'rec') recBook(); else if (d.do === 'items') itemBook(); else if (d.do === 'title') { G = B = M = null; meter(); flip = false; myT = 0; title(); } else if (d.do === 'close') { modal(); if (phase === 'title') title(); }
 };
 $('#modal').addEventListener('submit', e => { e.preventDefault(); if (e.target.id === 'invite') { const u = inviteUrl($('#inv').value); if (u) location.href = u; else $('#inverr').textContent = '招待リンクの形ではないようです。「http://」から最後まで貼ってください。'; return; } NET.join($('#nm').value.trim()); });
 addEventListener('keydown', e => { if (!G || e.target.tagName === 'INPUT' || e.repeat || e.ctrlKey || e.metaKey || !$('#modal').hidden) return; const k = e.key.toLowerCase(); if (G.sand && ['d', 'f', 'e', 'delete'].includes(k)) { if ((k === 'e' || k === 'delete') && phase === 'plan') { const u = hover || sel; u && SB.owner(u) && SB.remove(u); } return; } if (k === 'd') reroll(); else if (k === 'f') xp(); else if (k === 'e') sell(hover && G.me.units.includes(hover) ? hover : sel); else if (k === ' ') { e.preventDefault(); go(); } else if (k === 'escape') { see = sel = null; info(null); draw(); } });
@@ -258,6 +273,7 @@ $('#stage').addEventListener('pointerover', e => {
   else if (i) { const it = G.me.items[+i.dataset.i]; if (!it) return; const n = itemInfo(it); tipAt(`<b>${n.name}</b><br>${n.d}${BASE[it] ? `<div class="rc">${[...ORDER].map(o => `<img src="${ICON[o].u}" alt=""><img src="${ICON[combine(it, o)].u}" alt=""><span>${itemInfo(combine(it, o)).name}</span>`).join('')}</div>` : ''}`, r(i)[0], r(i)[1] - 170); }
   else if (c) { const id = G.me.shop[+c.dataset.c]; $('#tip').hidden = true; id && info({ id, star: 1, items: [] }); }
   else if (a && G.players[+a.dataset.p].augs.length) { const p = G.players[+a.dataset.p]; tipAt(`<b>${esc(p.name)}の贈り物</b><br>${p.augs.map(x => AUGS.find(q => q.id === x)).map(q => q.name + ': ' + q.d).join('<br>')}`, 910, r(a)[1]); }
+  else if (e.target.closest('.purse') && !e.target.closest('#bLock')) { const q = G.income(G.me), n = Math.abs(G.me.streak); tipAt(`<b>次の収入 ${q.sum}コイン</b><br>基本 ${q.base} / 利子 ${q.i} / 連勝・連敗 ${q.s}<div class="rs"><b>連勝・連敗ボーナス</b>${[[2, '2〜3回'], [4, '4〜5回'], [6, '6回から']].map(([k, t]) => `<div class="${streakGold(n) && streakGold(n) === streakGold(k) ? 'on' : ''}">${t}続く: +${streakGold(k)}コイン</div>`).join('')}</div>${G.story ? '' : `<div class="rs"><b>いま負けたときのダメージ</b><div>${HIT[Math.min(7, G.stage)]} + 残った敵の数</div></div>`}`, 1130, 440); }
   else if (l) { const o = ODDS[G.me.lv]; tipAt(`<b>レベル${G.me.lv}の出やすさ</b><br>${o.map((v, j) => `${j + 1}コスト ${v}%`).join('<br>')}`, 226, 640); }
   else { $('#tip').hidden = true; if (e.target !== cv && !e.target.closest('#info')) info(sel); }
   if (a) info(null); // 順位表に説明カードを重ねない
