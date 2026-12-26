@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<title>ナス畑タクティクス</title>
+<link rel="icon" href="img/c_nasu_idle.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="stage">
+  <canvas id="cv" aria-label="盤面"></canvas>
+  <header id="top">
+    <b id="rnd"></b><ol id="dots"></ol><span id="phase" role="status"></span>
+    <span class="tools"><button id="bSpeed" title="戦闘の速さ">1倍速</button><button id="bMute"></button><button id="bBook">住人図鑑</button><button id="bHelp">遊び方</button><button id="bQuit" hidden>やめる</button></span>
+  </header>
+  <section id="traits" aria-label="シナジー"></section>
+  <section id="items" aria-label="道具"></section>
+  <section id="players" aria-label="順位"></section>
+  <section id="meter" aria-label="戦闘の集計" hidden>
+    <div class="mh"><b id="mt"></b><button data-f="0">味方</button><button data-f="1">相手</button></div>
+    <div class="mc"><span></span><span></span><button data-s="dealt">与えた</button><button data-s="taken">受けた</button><button data-s="healed">回復</button></div>
+    <div id="mb"></div>
+  </section>
+  <aside id="info" hidden></aside>
+  <button id="bGo">戦闘開始</button>
+  <div id="cap"></div>
+  <footer id="shop">
+    <div class="ctl">
+      <div class="lv"><b id="lv"></b><div class="bar"><i id="xpb"></i></div><small id="xpt"></small></div>
+      <button id="bXp"><b>経験値を買う</b><span>4コイン <kbd>F</kbd></span></button>
+      <button id="bRoll"><b>品ぞろえ更新</b><span id="rollc"></span></button>
+    </div>
+    <div id="cards"></div>
+    <div class="purse"><b id="gold"></b><small id="inc"></small><small id="streak"></small><button id="bLock"></button></div>
+    <div id="sellbox"></div>
+  </footer>
+  <div id="banner" role="status"></div>
+  <div id="tip" hidden></div>
+  <div id="modal" hidden></div>
+  <div id="tut" hidden></div>
+</div>
+<script src="data.js"></script>
+<script src="engine.js"></script>
+<script src="story.js"></script>
+<script src="net.js"></script>
+<script src="story_ui.js"></script>
+<script src="ui.js"></script>
+<script src="tutorial.js"></script>
+</body>
+</html>
