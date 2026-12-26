@@ -44,20 +44,20 @@ class Battle {
       for (const u of me) {
         const T = t => u.d.traits.includes(t);
         u.max += aug('hp') ? 180 : 0; if (aug('mana')) u.mana += 20;
-        u.res += V(s, 'chain', [35, 85]) * (T('chain') ? 1 : 0) + (s.lv.chain && !T('chain') ? 10 : 0) + (aug('res') ? 22 : 0);
+        u.res += V(s, 'chain', [30, 80]) * (T('chain') ? 1 : 0) + (s.lv.chain && !T('chain') ? 10 : 0) + (aug('res') ? 22 : 0);
         const ap = V(s, 'shadow', [.2, .5, 1.1]); u.ap += T('shadow') ? ap : ap / 3; if (T('shadow')) u.adb += ap / 2;
-        if (T('oji')) { u.crit += V(s, 'oji', [.2, .4, .7]); u.critd += V(s, 'oji', [.15, .4, 1]); u.critAb = s.lv.oji > 0; }
+        if (T('oji')) { u.crit += V(s, 'oji', [.25, .4, .7]); u.critd += V(s, 'oji', [.2, .4, 1]); u.critAb = s.lv.oji > 0; }
         if (T('uma')) { u.asb += V(s, 'uma', [.22, .45, .8]); if (s.lv.uma) u.spd = 3.4; }
-        if (T('kyojin')) { const k = V(s, 'kyojin', [.15, .35, .75]); u.adb += k; u.ap += k; u.mad = V(s, 'kyojin', [.15, .3, .5]); }
+        if (T('kyojin')) { const k = V(s, 'kyojin', [.15, .3, .75]); u.adb += k; u.ap += k; u.mad = V(s, 'kyojin', [.15, .3, .5]); }
         if (T('kazuya')) { u.vamp += V(s, 'kazuya', [.1, .16, .26]); u.punch = V(s, 'kazuya', [.02, .04, .08]); }
         if (T('hunter')) { u.amp += V(s, 'hunter', [.12, .24, .45]); if (s.lv.hunter > 1) u.range++; }
         if (T('train')) u.train = V(s, 'train', [.1, .19, .3]);
         if (T('toran') && s.lv.toran) { u.free = 1; u.dr += V(s, 'toran', [.1, .2, .32]); }
-        if (T('yaju') && s.lv.yaju) u.yaju = [V(s, 'yaju', [.05, .09, .16]), V(s, 'yaju', [.08, .18, .4])];
+        if (T('yaju') && s.lv.yaju) u.yaju = [V(s, 'yaju', [.05, .1, .16]), V(s, 'yaju', [.08, .21, .4])];
         if (T('ryunen')) u.again = V(s, 'ryunen', [.25, .45, .8]);
-        if (T('yama')) u.yama = V(s, 'yama', [8, 14, 26]);
-        u.amp += V(s, 'ika', [.06, .13]) * (T('ika') ? 2 : 1);
-        if (aug('as')) u.asb += .15; if (aug('pow')) { u.adb += .15; u.ap += .15; } if (aug('vamp')) u.vamp += .12;
+        if (T('yama')) u.yama = V(s, 'yama', [10, 16, 26]);
+        u.amp += V(s, 'ika', [.06, .15]) * (T('ika') ? 2 : 1);
+        if (aug('as')) u.asb += .15; if (aug('pow')) { u.adb += .15; u.ap += .15; } if (aug('vamp')) u.vamp += .16;
         u.farm = V(s, 'shocho', [.03, .05, .08]);
       }
       for (const u of me) if (u.it.ward) this.near(u, 1, team).forEach(a => this.shield(a, u.it.ward, 10));
@@ -92,7 +92,7 @@ class Battle {
     let crit = false;
     if (type !== 't') {
       if ((!ability || s.critAb) && this.r() < s.crit) { v *= s.critd + Math.max(0, s.crit - 1); crit = true; }
-      v *= 1 + s.amp + (s.it.giant && t.max > 1500 ? s.it.giant : 0) + (this.t > 30 ? (this.t - 30) * .15 : 0);
+      v *= 1 + s.amp + (s.it.giant && t.max > 1200 ? s.it.giant : 0) + (this.t > 30 ? (this.t - 30) * .15 : 0);
       const res = (t.res + this.sum(t, 'res')) * (1 - Math.min(.7, this.sum(t, 'shred')));
       v *= 100 / (100 + Math.max(0, res)) * (1 - Math.min(.75, t.dr + this.sum(t, 'dr')));
     }

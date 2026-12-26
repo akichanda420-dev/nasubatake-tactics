@@ -92,7 +92,7 @@ function urls() {
   const ham = x => /hamachi/i.test(x.name) || x.url.startsWith('http://25.'); q.forEach(x => { if (ham(x)) x.name = 'Hamachi'; }); return q.sort((a, b) => ham(b) - ham(a));
 }
 const TYPE = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.png': 'image/png' };
-const FILES = new Map([['/', 'index.html'], ...['index.html', 'style.css', 'data.js', 'engine.js', 'story.js', 'net.js', 'story_ui.js', 'tutorial.js', 'sandbox.js', 'ui.js'].map(f => ['/' + f, f]), ...fs.readdirSync(path.join(__dirname, 'img')).filter(f => f.endsWith('.png')).map(f => ['/img/' + f, 'img/' + f])]);
+const FILES = new Map([['/', 'index.html'], ...['index.html', 'style.css', 'data.js', 'engine.js', 'story.js', 'net.js', 'story_ui.js', 'tutorial.js', 'sandbox.js', 'notes.js', 'ui.js'].map(f => ['/' + f, f]), ...fs.readdirSync(path.join(__dirname, 'img')).filter(f => f.endsWith('.png')).map(f => ['/img/' + f, 'img/' + f])]);
 const same = (a, b) => { const x = crypto.createHash('sha256').update(String(a)).digest(), y = crypto.createHash('sha256').update(b).digest(); return crypto.timingSafeEqual(x, y); };
 const GATE = '<!DOCTYPE html><html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>ナス畑タクティクス</title><body style="font:16px sans-serif;background:#2b1d3b;color:#fff;padding:3em"><h1>招待リンクから開いてください</h1><p>部屋を立てた人に、合言葉つきのリンクをもらってください。</p>';
 const json = (res, c, o) => { res.writeHead(c, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' }); res.end(JSON.stringify(o)); };
